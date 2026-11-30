@@ -1,0 +1,20 @@
+# Runtime scripts checked by gs-ci scripts/check-gd-perf.py (tools/gd_perf_lint.py).
+# One fnmatch glob per line over tracked paths. Baseline: ci/efficiency/gd-perf.tsv (shrink only).
+addons/gs_radio/gs_radio_api.gd
+addons/gs_radio/gs_radio_client.gd
+addons/gs_radio/gs_radio_codec.gd
+addons/gs_radio/gs_radio_commands.gd
+addons/gs_radio/gs_radio_http.gd
+addons/gs_radio/gs_radio_hud.gd
+addons/gs_radio/gs_radio_library.gd
+addons/gs_radio/gs_radio_plugin.gd
+addons/gs_radio/gs_radio_replicator.gd
+addons/gs_radio/gs_radio_sink.gd
+addons/gs_radio/gs_radio_sink_godot.gd
+addons/gs_radio/gs_radio_sink_null.gd
+addons/gs_radio/gs_radio_station.gd
+addons/gs_radio/gs_radio_tags.gd
+addons/gs_radio/gs_radio_workbench.gd
+
+# Run once or per event (specs, validation, parsing, serialization), not per frame:
+cold+: ^(from_.*|to_.*|describe.*|specs|cvar_specs|set_cvar|follow_cvars|validate.*|parse_.*|_parse_.*|serialize.*|deserialize.*|save.*|_save.*|open.*|close.*|start.*|stop.*|connect.*|disconnect.*)$
