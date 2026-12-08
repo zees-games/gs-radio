@@ -4,6 +4,25 @@ An in-game radio for a game server. The operator uploads MP3 and OGG tracks thro
 
 **Licensing: this addon only provides upload functionality. It ships no audio and does not supply, license or check the rights to any music. Operators supply their own audio and are responsible for having the right to broadcast it.**
 
+## Download / Getting started
+
+This is a GameSpice addon, not a standalone game. Install [Godot 4.7](https://godotengine.org/download), then let [gs-bootstrap](https://github.com/gamespice-platform/bootstrap) clone the projects and link the addons:
+
+```bash
+git clone https://github.com/gamespice-platform/bootstrap.git
+cd gs-bootstrap
+./bootstrap.sh
+```
+
+A ready-to-play bundle is not available yet; it is planned with the games' next release.
+
+## What's in it
+
+| What | Count | Which |
+| --- | --- | --- |
+| Addon folders (`addons/`) | 1 | `gs_radio` |
+| Headless self-test scenes (`examples/`) | 3 |  |
+
 ## Install
 
 1. Get [Godot 4.7](https://godotengine.org/download).
