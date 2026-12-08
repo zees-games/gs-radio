@@ -113,10 +113,10 @@ The whole collection is at [zeesgames.com](https://zeesgames.com).
 
 A GameSpice addon under the MIT licence, built with Claude Code. The headless scenes `radio_selftest`, `radio_net_selftest` and `radio_cover_selftest` cover it. [Zee's Games](https://zeesgames.com) are built on the GameSpice addons and run on live servers, though none of them ships this one yet. Report bugs on the [issue tracker](https://github.com/zees-games/gs-radio/issues).
 
-This repository is still a big work in progress and in active development. A lot already works, but it is not ready for general release or use yet: expect rough edges, crashes and breaking changes. No dates are promised.
-
-- The API may still change without notice.
-- It is meant for games built on GameSpice (see [gs-bootstrap](https://github.com/gamespice-platform/bootstrap)) and is one part of a very large codebase: many addons and many games, which is a big part of why things take time to finish and polish.
+- This addon is still a big work in progress and in development. A lot of it works, but it is not ready for general release or use yet.
+- [GameSpice](https://gamespice.net) and the games together are now over 1.5 million lines of code as a whole. There is a lot to it, and that is a big part of why things take time.
+- It is developed by one person right now, [gamemann](https://github.com/gamemann).
+- Expect rough edges, crashes and breaking changes.
 - Report problems on the [issue tracker](https://github.com/zees-games/gs-radio/issues).
 
 ## License
