@@ -115,6 +115,10 @@ No shipped game uses it yet; the example scenes (`radio_selftest` and its siblin
 
 The whole collection is at [zeesgames.com](https://zeesgames.com).
 
+## Documentation
+
+- [`docs/design.md`](docs/design.md): One station per server.
+
 ## Status
 
 A GameSpice addon under the MIT licence, built with Claude Code. The headless scenes `radio_selftest`, `radio_net_selftest` and `radio_cover_selftest` cover it. [Zee's Games](https://zeesgames.com) are built on the GameSpice addons and run on live servers, though none of them ships this one yet. Report bugs on the [issue tracker](https://github.com/zees-games/gs-radio/issues).
