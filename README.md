@@ -2,6 +2,8 @@
 
 An in-game radio for a game server. The operator uploads MP3 and OGG tracks through a small admin page (or the JSON API). The server plays them as one station, and every player who tunes in hears the same track at the same point. Design notes: [docs/design.md](docs/design.md).
 
+Requires Godot 4.7+.
+
 **Licensing: this addon only provides upload functionality. It ships no audio and does not supply, license or check the rights to any music. Operators supply their own audio and are responsible for having the right to broadcast it.**
 
 ## What it looks like
@@ -12,7 +14,7 @@ The listener HUD, in a demo scene with placeholder data.
 
 ## Download / Getting started
 
-This is a GameSpice addon, not a standalone game. Install [Godot 4.7](https://godotengine.org/download), then let [gs-bootstrap](https://github.com/gamespice-platform/bootstrap) clone the projects and link the addons:
+This is a GameSpice addon, not a standalone game. Install [Godot 4.7+](https://godotengine.org/download), then let [gs-bootstrap](https://github.com/gamespice-platform/bootstrap) clone the projects and link the addons:
 
 ```bash
 git clone https://github.com/gamespice-platform/bootstrap.git
@@ -31,7 +33,7 @@ A ready-to-play bundle is not available yet; it is planned with the games' next 
 
 ## Install
 
-1. Get [Godot 4.7](https://godotengine.org/download).
+1. Get [Godot 4.7+](https://godotengine.org/download).
 2. Either use [gs-bootstrap](https://github.com/gamespice-platform/bootstrap), which clones every project and links the addons, or copy `addons/gs_radio/` and [gs-core](https://github.com/gamespice-platform/core)'s `addons/gs_core/` into your project and enable gs-radio in *Project > Project Settings > Plugins*.
 
 ## Server
