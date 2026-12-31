@@ -1,5 +1,5 @@
 class_name GSRadioStation
-extends RefCounted
+extends GSSimRadioStation
 
 ## The one shared station: a playlist, a request queue and a schedule (current track plus the instant it starts), advanced by [method update].
 
@@ -75,56 +75,8 @@ func skip() -> void:
 		_advance(now())
 
 
-## Call every frame or on a timer; moves the schedule on when the current track has finished. Returns true when it changed track.
-func update() -> bool:
-	if not running:
-		return false
-	var t := now()
-	if _current.is_empty():
-		_advance(t)
-		return not _current.is_empty()
-	var changed := false
-	var guard := 0
-	while not _current.is_empty() and t >= _end() and guard < 64:
-		_advance(_end() + gap_sec)
-		changed = true
-		guard += 1
-	if not _current.is_empty() and t >= _end():
-		_advance(t)
-	return changed
-
-
-## The wire form of the schedule. `position` is seconds into the track and is negative during the gap before it starts.
-func now_playing(at: float = -1.0) -> Dictionary:
-	var t := now() if at < 0.0 else at
-	var out := {"running": running, "server_time": t, "rev": rev, "shuffle": shuffle, "loop": loop, "queue_length": queue.size()}
-	if _current.is_empty() or not library.has(_current):
-		out["id"] = ""
-		return out
-	var track := library.get_track(_current)
-	out.merge({"id": _current, "title": track["title"], "artist": track["artist"], "album": track.get("album", ""),
-		"cover": not str(track.get("cover", "")).is_empty(), "kind": track["kind"], "size": track["size"],
-		"sha256": track["sha256"], "duration": track["duration"], "started_at": _started, "position": t - _started,
-		"rating": rating_of(_current)})
-	var nxt := peek_next()
-	if not nxt.is_empty():
-		var n := library.get_track(nxt)
-		out["next"] = {"id": nxt, "title": n["title"], "artist": n["artist"], "kind": n["kind"], "size": n["size"],
-			"sha256": n["sha256"], "duration": n["duration"], "starts_in": _end() + gap_sec - t}
-	return out
-
-
 func current_id() -> String:
 	return _current
-
-
-## The id that plays after the current track, or "" when the station would stop.
-func peek_next() -> String:
-	while not queue.is_empty() and not library.has(queue[0]["id"]):
-		queue.pop_front()
-	if not queue.is_empty():
-		return queue[0]["id"]
-	return _planned()
 
 
 func set_playlist(ids: Array) -> GSResult:
@@ -283,10 +235,6 @@ func describe() -> Dictionary:
 	return {"running": running, "current": _current, "playlist": playlist.size(), "queue": queue.size(), "shuffle": shuffle, "loop": loop, "rev": rev}
 
 
-func _end() -> float:
-	return _started + float(library.get_track(_current).get("duration", 0.0))
-
-
 func _bump() -> void:
 	rev += 1
 
@@ -303,55 +251,6 @@ func _playlist_edited() -> void:
 	_bump()
 	playlist_changed.emit()
 	_persist()
-
-
-# The next playlist track without consuming it: in order after the last one played, or the head of the shuffle bag.
-func _planned() -> String:
-	if playlist.is_empty():
-		return ""
-	if shuffle:
-		if _bag.is_empty() and (loop or not _bag_built):
-			_bag.assign(playlist)
-			# Fisher-Yates on our own generator, so a seed makes a reproducible order.
-			for i in range(_bag.size() - 1, 0, -1):
-				var j := _rng.randi_range(0, i)
-				var tmp := _bag[i]
-				_bag[i] = _bag[j]
-				_bag[j] = tmp
-			if _bag.size() > 1 and _bag[0] == _last_list_id:
-				_bag.push_back(_bag.pop_front())
-			_bag_built = true
-		return _bag[0] if not _bag.is_empty() else ""
-	var at := playlist.find(_last_list_id) + 1
-	if at >= playlist.size():
-		return playlist[0] if loop else ""
-	return playlist[at]
-
-
-func _advance(start_at: float) -> void:
-	var id := ""
-	while not queue.is_empty():
-		var q: Dictionary = queue.pop_front()
-		if library.has(q["id"]):
-			id = q["id"]
-			queue_changed.emit()
-			_persist()
-			break
-	if id.is_empty():
-		id = _planned()
-		if not id.is_empty():
-			if shuffle and not _bag.is_empty():
-				_bag.pop_front()
-			_last_list_id = id
-	_current = id
-	_started = start_at
-	_bump()
-	if id.is_empty():
-		running = false
-		GSLog.info(CHANNEL, "station stopped: nothing left to play")
-	else:
-		GSLog.debug(CHANNEL, "track changed", {"id": id, "starts_in": start_at - now()})
-	track_changed.emit(now_playing())
 
 
 func _on_removed(id: String) -> void:
