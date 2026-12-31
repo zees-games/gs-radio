@@ -99,10 +99,10 @@ func _test_end_to_end() -> void:
 	_check(server.stats.messages_sent >= 4, "the server counted its sends")
 
 	# A client may not push a schedule at the server: the message is TO_CLIENT only.
-	var forged := peer.send(RadioScheduleMessage.make(host.replicator.snapshot()), 1)
+	var forged: GSResult = peer.send(RadioScheduleMessage.make(host.replicator.snapshot()), 1)
 	var before := wire.size()
 	_check(forged.ok and before > 0, "the client managed to encode a forged schedule")
-	var refused := server.receive(wire[wire.size() - 1][2], 2)
+	var refused: GSResult = server.receive(wire[wire.size() - 1][2], 2)
 	_check(not refused.ok and refused.code() == GSError.CODE_FORBIDDEN, "the server refuses a schedule from a client")
 	wire.clear()
 
