@@ -2,7 +2,7 @@ class_name GSRadioClient
 extends GSSimRadioNode
 
 ## The listener: follows the station's schedule, downloads each track once, and plays it seeked to where the station is.
-## [method tune_in] is the only start and must come from a user gesture ([method handle_input]), because browsers lock audio until then.
+## [method GSSimRadioNode.tune_in] is the only start and must come from a user gesture ([method handle_input]), because browsers lock audio until then.
 ## The schedule comes from polling [member base_url] or from the host calling [method apply_now].
 
 signal tuned_changed(on: bool)
@@ -86,27 +86,6 @@ func ensure_actions() -> void:
 		InputMap.action_add_event(action, ev)
 
 
-## Starts listening. Call it from a user gesture.
-func tune_in() -> void:
-	if tuned:
-		return
-	tuned = true
-	_apply_volume()
-	tuned_changed.emit(true)
-	if not base_url.is_empty() and poll_schedule:
-		# What was known before tuning out is stale; wait for the station's answer.
-		_now = {}
-		_poll()
-
-
-func tune_out() -> void:
-	if not tuned:
-		return
-	tuned = false
-	_halt()
-	tuned_changed.emit(false)
-
-
 ## Takes a schedule from the host's own transport (or [method _poll]). [param latency] is the one-way delay to add to its position.
 func apply_now(now: Dictionary, latency: float = 0.0) -> void:
 	var was := str(_now.get("id", ""))
@@ -150,25 +129,11 @@ func describe() -> Dictionary:
 		"resyncs": resyncs, "cached": _streams.keys()}
 
 
-static func _pressed(event: InputEvent, action: String, echo: bool = false) -> bool:
-	return InputMap.has_action(action) and event.is_action_pressed(action, echo)
-
-
-func _clock() -> float:
-	return float(clock.call()) if clock.is_valid() else Time.get_ticks_msec() / 1000.0
-
-
 func _apply_volume() -> void:
 	if sink == null:
 		return
 	sink.set_volume_db(linear_to_db(maxf(volume, 0.0001)))
 	sink.set_muted(muted)
-
-
-func _halt() -> void:
-	_halt_sink()
-	_ready_id = ""
-	_stream = null
 
 
 func _fetch(url: String) -> GSResult:
@@ -216,13 +181,10 @@ func _load_current() -> void:
 	_stream = res.value
 
 
-func _prefetch_next(pos: float) -> void:
-	var nxt: Variant = _now.get("next", {})
-	if not (nxt is Dictionary) or (nxt as Dictionary).is_empty() or not _prefetching.is_empty():
-		return
+# [GSSimRadioNode] calls this once per download, after its own checks (near the end, not cached, not retrying).
+func _prefetch_next(_pos: float) -> void:
+	var nxt: Dictionary = _now["next"]
 	var id := str(nxt["id"])
-	if _streams.has(id) or float(_now.get("duration", 0.0)) - pos > prefetch_sec or _clock() < _retry_at:
-		return
 	_prefetching = id
 	var res := await _stream_for(nxt)
 	_prefetching = ""
