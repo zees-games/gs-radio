@@ -8,18 +8,22 @@ const TYPE := &"radio.schedule"
 var payload := PackedByteArray()
 
 
+@warning_ignore("native_method_override")
 func _type_name() -> StringName:
 	return TYPE
 
 
-func _write(writer: GSNetWriter) -> void:
+@warning_ignore("native_method_override")
+func _write(writer: GSSimNetWriter) -> void:
 	writer.write_bytes(payload)
 
 
-func _read(reader: GSNetReader) -> void:
+@warning_ignore("native_method_override")
+func _read(reader: GSSimNetReader) -> void:
 	payload = reader.read_bytes(GSRadioReplicator.MAX_BYTES)
 
 
+@warning_ignore("native_method_override")
 func _validate() -> GSResult:
 	if payload.is_empty() or payload.size() > GSRadioReplicator.MAX_BYTES:
 		return GSResult.fail(GSError.CODE_INVALID, "radio schedule payload has a bad size", str(payload.size()))
