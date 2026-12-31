@@ -1,5 +1,5 @@
 class_name GSRadioHud
-extends PanelContainer
+extends GSSimRadioHudNode
 
 ## A listener HUD for a GSRadioClient: tune button, "artist - title", a position bar, a volume slider and a mute toggle. Built in code, no scene, no theme assumptions; place it yourself. Bind with [method bind].
 
@@ -62,16 +62,6 @@ func bind(c: GSRadioClient) -> void:
 	refresh()
 
 
-func _process(_delta: float) -> void:
-	_update_progress()
-	# Volume and mute change from the keyboard actions too, which emit no signal.
-	if client != null and (not is_equal_approx(volume_slider.value, client.volume) or mute_button.button_pressed != client.muted):
-		_syncing = true
-		volume_slider.value = client.volume
-		mute_button.button_pressed = client.muted
-		_syncing = false
-
-
 ## "Artist - Title", just the title when there is no artist, "Nothing playing" for an idle station.
 static func format_now(now: Dictionary) -> String:
 	if str(now.get("id", "")).is_empty():
@@ -107,18 +97,6 @@ func refresh() -> void:
 	next_label.text = ("Next: " + format_now(nxt)) if nxt is Dictionary and not (nxt as Dictionary).is_empty() else ""
 	next_label.visible = not next_label.text.is_empty()
 	_update_progress()
-
-
-func _update_progress() -> void:
-	var now := client.now_playing() if client != null else {}
-	var dur := float(now.get("duration", 0.0))
-	progress.max_value = maxf(dur, 0.001)
-	progress.value = clampf(client.expected_position(), 0.0, dur) if dur > 0.0 and client != null else 0.0
-	# Every frame, but the text only changes once a second: rebuild it only then.
-	var secs := Vector2i(maxi(0, int(progress.value)), maxi(0, int(dur))) if dur > 0.0 else Vector2i(-1, -1)
-	if secs != _tip_secs:
-		_tip_secs = secs
-		tooltip_text = GSRadioHud.progress_text(progress.value, dur)
 
 
 func _on_client_changed(_arg: Variant = null) -> void:

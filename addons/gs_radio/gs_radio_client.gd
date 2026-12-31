@@ -1,5 +1,5 @@
 class_name GSRadioClient
-extends Node
+extends GSSimRadioNode
 
 ## The listener: follows the station's schedule, downloads each track once, and plays it seeked to where the station is.
 ## [method tune_in] is the only start and must come from a user gesture ([method handle_input]), because browsers lock audio until then.
@@ -74,15 +74,6 @@ func _ready() -> void:
 	_apply_volume()
 
 
-func _process(_delta: float) -> void:
-	tick()
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if bind_input and handle_input(event):
-		get_viewport().set_input_as_handled()
-
-
 ## Adds a default key to each radio action the project has not defined; a rebind in the project or the settings screen wins.
 func ensure_actions() -> void:
 	var defaults := {action_toggle: KEY_F8, action_mute: KEY_F9, action_volume_up: KEY_PAGEUP, action_volume_down: KEY_PAGEDOWN}
@@ -93,26 +84,6 @@ func ensure_actions() -> void:
 		var ev := InputEventKey.new()
 		ev.physical_keycode = defaults[action]
 		InputMap.action_add_event(action, ev)
-
-
-## Acts on the radio actions; true when the event was one of them.
-func handle_input(event: InputEvent) -> bool:
-	if _pressed(event, action_toggle):
-		if tuned:
-			tune_out()
-		else:
-			tune_in()
-		return true
-	if _pressed(event, action_mute):
-		muted = not muted
-		return true
-	if _pressed(event, action_volume_up, true):
-		volume += step
-		return true
-	if _pressed(event, action_volume_down, true):
-		volume -= step
-		return true
-	return false
 
 
 ## Starts listening. Call it from a user gesture.
@@ -158,53 +129,12 @@ func apply_wire(payload: PackedByteArray, latency: float = 0.0) -> GSResult:
 	return res
 
 
-## Seconds into the current track the station is at now; negative before it starts.
-func expected_position() -> float:
-	return _anchor_pos + (_clock() - _anchor_t)
-
-
 func now_playing() -> Dictionary:
 	return _now
 
 
 func is_playing() -> bool:
 	return not _playing_id.is_empty() and sink.is_playing()
-
-
-## Drives playback; [method _process] calls it, a test calls it by hand.
-func tick() -> void:
-	if not tuned:
-		return
-	var t := _clock()
-	var id := str(_now.get("id", ""))
-	var over := not id.is_empty() and expected_position() >= float(_now.get("duration", 0.0))
-	var due := poll_interval_sec if not over else 1.0
-	if not base_url.is_empty() and poll_schedule and not _polling and t - _last_poll >= due:
-		_poll()
-	if id.is_empty():
-		return
-	var pos := expected_position()
-	if over:
-		if _playing_id != "":
-			_halt_sink()
-		return
-	_prefetch_next(pos)
-	if _playing_id == id and pos < 0.0:
-		_halt_sink()
-	elif _playing_id == id:
-		var drift: float = sink.position() - pos
-		if not sink.is_playing() or absf(drift) > drift_threshold_sec:
-			resyncs += 1
-			GSLog.debug(CHANNEL, "re-seeking", {"drift": drift})
-			sink.play(_stream, pos)
-	else:
-		if _ready_id != id and _loading.is_empty() and t >= _retry_at:
-			_load_current()
-		# A cached track is ready at once; a downloaded one on a later tick.
-		if _ready_id == id and pos >= 0.0:
-			sink.play(_stream, pos)
-			_playing_id = id
-			track_started.emit(_now)
 
 
 func volume_up() -> void:
@@ -233,12 +163,6 @@ func _apply_volume() -> void:
 		return
 	sink.set_volume_db(linear_to_db(maxf(volume, 0.0001)))
 	sink.set_muted(muted)
-
-
-func _halt_sink() -> void:
-	sink.stop()
-	_playing_id = ""
-	track_stopped.emit()
 
 
 func _halt() -> void:
