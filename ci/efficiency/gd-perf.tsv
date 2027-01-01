@@ -17,11 +17,10 @@ addons/gs_radio/gs_radio_api.gd::tracks_view::untyped_array	2
 addons/gs_radio/gs_radio_api.gd::upload_bytes::string_build	1
 addons/gs_radio/gs_radio_api.gd::upload_bytes::untyped_array	1
 addons/gs_radio/gs_radio_client.gd::<members>::untyped_array	2
-addons/gs_radio/gs_radio_client.gd::_clock::dynamic_call	1
 addons/gs_radio/gs_radio_client.gd::_evict::alloc	2
 addons/gs_radio/gs_radio_client.gd::_fetch::dynamic_call	1
 addons/gs_radio/gs_radio_client.gd::_poll::string_build	2
-addons/gs_radio/gs_radio_client.gd::_prefetch_next::alloc	2
+addons/gs_radio/gs_radio_client.gd::_prefetch_next::alloc	1
 addons/gs_radio/gs_radio_client.gd::_prefetch_next::string_build	1
 addons/gs_radio/gs_radio_client.gd::_stream_for::string_build	5
 addons/gs_radio/gs_radio_client.gd::_stream_for::untyped_array	1
@@ -33,9 +32,6 @@ addons/gs_radio/gs_radio_client.gd::apply_now::untyped_array	1
 addons/gs_radio/gs_radio_client.gd::describe::untyped_array	1
 addons/gs_radio/gs_radio_client.gd::ensure_actions::alloc	1
 addons/gs_radio/gs_radio_client.gd::now_playing::untyped_array	1
-addons/gs_radio/gs_radio_client.gd::tick::alloc	1
-addons/gs_radio/gs_radio_client.gd::tick::string_build	1
-addons/gs_radio/gs_radio_client.gd::tune_in::alloc	1
 addons/gs_radio/gs_radio_commands.gd::_call::dynamic_call	1
 addons/gs_radio/gs_radio_commands.gd::_call::untyped_array	1
 addons/gs_radio/gs_radio_commands.gd::_radio::string_build	1
@@ -91,10 +87,6 @@ addons/gs_radio/gs_radio_replicator.gd::update::dynamic_call	1
 addons/gs_radio/gs_radio_sink_null.gd::_now::dynamic_call	1
 addons/gs_radio/gs_radio_sink_null.gd::play::alloc	1
 addons/gs_radio/gs_radio_station.gd::<members>::untyped_array	1
-addons/gs_radio/gs_radio_station.gd::_advance::alloc	1
-addons/gs_radio/gs_radio_station.gd::_advance::emit_in_loop	1
-addons/gs_radio/gs_radio_station.gd::_advance::untyped_array	1
-addons/gs_radio/gs_radio_station.gd::_end::dynamic_call	1
 addons/gs_radio/gs_radio_station.gd::_persist::alloc	1
 addons/gs_radio/gs_radio_station.gd::add_to_playlist::string_build	2
 addons/gs_radio/gs_radio_station.gd::dequeue::string_build	1
@@ -103,10 +95,6 @@ addons/gs_radio/gs_radio_station.gd::enqueue::alloc	1
 addons/gs_radio/gs_radio_station.gd::enqueue::string_build	3
 addons/gs_radio/gs_radio_station.gd::load_state::untyped_array	1
 addons/gs_radio/gs_radio_station.gd::now::dynamic_call	1
-addons/gs_radio/gs_radio_station.gd::now_playing::alloc	3
-addons/gs_radio/gs_radio_station.gd::now_playing::dynamic_call	2
-addons/gs_radio/gs_radio_station.gd::now_playing::string_build	1
-addons/gs_radio/gs_radio_station.gd::now_playing::untyped_array	1
 addons/gs_radio/gs_radio_station.gd::rate::alloc	1
 addons/gs_radio/gs_radio_station.gd::rate::string_build	1
 addons/gs_radio/gs_radio_station.gd::rate::untyped_array	1
