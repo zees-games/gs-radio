@@ -190,6 +190,7 @@ func set_modes(p_shuffle: bool, p_loop: bool) -> void:
 	_persist()
 
 
+# hot-script: rules runs on an event: a queue, playlist, rating or track change. Per-tick work here: WRITE IT IN RUST.
 func save_state() -> GSResult:
 	if state_path.is_empty():
 		return GSResult.success()
