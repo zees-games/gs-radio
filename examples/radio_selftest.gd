@@ -496,7 +496,7 @@ func _test_hud() -> void:
 	c.tune_in()
 	_check(hud.tune_button.button_pressed, "a tune-in from elsewhere shows on the button")
 	c.volume = 0.9
-	hud._process(0.0)
+	hud.notification(Node.NOTIFICATION_PROCESS)
 	_check(is_equal_approx(hud.volume_slider.value, 0.9), "a volume change from the keyboard moves the slider")
 	_check(GSRadioHud.progress_text(65.0, 200.0) == "1:05 / 3:20" and GSRadioHud.progress_text(5.0, 0.0).is_empty(), "the progress tooltip reads position / duration, empty with no duration")
 	hud.bind(null)
