@@ -182,7 +182,7 @@ func _load_current() -> void:
 
 
 # [GSSimRadioNode] calls this once per download, after its own checks (near the end, not cached, not retrying).
-func _prefetch_next(_pos: float) -> void:
+func _prefetch_next(_pos: float) -> void:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	var nxt: Dictionary = _now["next"]
 	var id := str(nxt["id"])
 	_prefetching = id
