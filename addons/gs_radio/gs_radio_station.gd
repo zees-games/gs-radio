@@ -241,16 +241,7 @@ func set_modes(p_shuffle: bool, p_loop: bool) -> void:
 func save_state() -> GSResult:
 	if state_path.is_empty():
 		return GSResult.success()
-	var made := GSPaths.ensure_parent_dir(state_path)
-	if not made.ok:
-		return made
-	var f := FileAccess.open(state_path, FileAccess.WRITE)
-	if f == null:
-		return GSResult.fail(GSError.CODE_IO, "cannot write the station state", error_string(FileAccess.get_open_error()))
-	f.store_string(JSON.stringify({"version": 1, "playlist": playlist, "queue": queue, "shuffle": shuffle, "loop": loop, "ratings": _ratings}))
-	f.close()
-	GSWeb.sync_filesystem()
-	return GSResult.success()
+	return GSPaths.write_json(state_path, {"version": 1, "playlist": playlist, "queue": queue, "shuffle": shuffle, "loop": loop, "ratings": _ratings}, false)
 
 
 ## Restores playlist, queue, modes and ratings; ids no longer in the library are dropped.

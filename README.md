@@ -66,6 +66,8 @@ radio:
 
 Open `http://127.0.0.1:8791/`, paste the token and drop files. Admin routes need `Authorization: Bearer <token>`.
 
+Track downloads are limited per address (2 a second after a burst of 64, then 429). Loopback addresses are not limited: behind a reverse proxy, limit downloads in the proxy.
+
 | Routes | Who |
 | --- | --- |
 | `GET /now`, `GET /tracks`, `GET /track/<id>` | Anyone |

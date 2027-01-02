@@ -15,9 +15,14 @@ var base := ""
 var page_path := PAGE
 ## Bad tokens per address: `rate` tokens a second, `burst` in a row, then 429.
 var failures := GSRateLimiter.new(0.1, 5.0)
+## Track downloads per address: `rate` a second, `burst` in a row, then 429. Loopback is not limited, since behind a
+## reverse proxy every client has that address: limit downloads in the proxy there.
+var downloads := GSRateLimiter.new(2.0, 64.0)
+var files := GSRadioFileCache.new()
 
 var _page := ""
 var _mounted := false
+var _warm_at := 0
 
 
 func _init(p_api: GSRadioApi = null) -> void:
@@ -91,13 +96,31 @@ func start_from_config(cfg: Dictionary) -> GSResult:
 
 
 ## Call from the host's _process; also moves the station's schedule on.
+# hot-script: rules socket service and a once-a-second timer
 func poll() -> void:
 	server.poll()
 	api.update()
+	if Time.get_ticks_msec() >= _warm_at:
+		_warm_at = Time.get_ticks_msec() + 1000
+		_warm()
 
 
 func stop() -> void:
 	server.stop()
+	files.collect(true)
+
+
+# Reads the playing track, then (a second later) the next one, before a client asks.
+# hot-script: rules once a second
+func _warm() -> void:
+	_warm_track(api.station.current_id())
+	_warm_track(api.station.peek_next())
+
+
+# hot-script: rules starts a worker read
+func _warm_track(id: String) -> void:
+	if api.library.has(id):
+		files.warm(api.library.get_track(id)["sha256"], api.library.path_of(id))
 
 
 func describe() -> Dictionary:
@@ -131,15 +154,22 @@ func _on_now(_req: GSHttpRequest) -> GSHttpResponse:
 
 
 func _on_tracks(_req: GSHttpRequest) -> GSHttpResponse:
-	return _public(GSHttpResponse.json(api.tracks_view()), true)
+	var view := api.tracks_view()
+	for row: Dictionary in view["tracks"]:
+		row.erase("added_by")
+	return _public(GSHttpResponse.json(view), true)
 
 
 func _on_file(req: GSHttpRequest) -> GSHttpResponse:
 	var id := req.rest
+	if not GSHttpServer.is_loopback(req.remote_address) and not downloads.allow(req.remote_address):
+		var limited := GSHttpResponse.error(429)
+		limited.headers["Retry-After"] = str(int(ceil(downloads.retry_after(req.remote_address))))
+		return _public(limited, true)
 	if not api.library.has(id):
 		return _public(GSHttpResponse.error(404), false)
 	var track := api.library.get_track(id)
-	var bytes := api.library.read_bytes(id)
+	var bytes := files.read(str(track["sha256"]), api.library.path_of(id))
 	if not bytes.ok:
 		return _public(GSHttpResponse.error(500), false)
 	var r := GSHttpResponse.make(200, bytes.value, GSRadioCodec.mime(str(track["kind"])))

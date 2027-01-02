@@ -4,7 +4,7 @@ extends "radio_selftest_base.gd"
 ## Run: godot --headless --path . res://examples/radio_selftest.tscn
 
 const SECTIONS := 12
-const CHECKS := 196
+const CHECKS := 202
 
 
 func _ready() -> void:
@@ -53,6 +53,7 @@ func _test_persistence() -> void:
 	again.state_path = st.state_path
 	_check(again.load_state().ok and again.playlist == ["c", "a"] and again.shuffle and not again.loop, "playlist and modes come back")
 	_check(again.queue.size() == 1 and again.queue[0]["id"] == "b" and again.rating_of("c")["up"] == 1, "queue and ratings come back")
+	_test_cut_off_saves(st)
 	st.library.remove("a")
 	var third := GSRadioStation.new(st.library)
 	third.state_path = st.state_path
@@ -129,42 +130,6 @@ func _test_api() -> void:
 	_check(api.handle(tok, {"op": "delete", "id": "one"}).ok and not api.station.playlist.has("one"), "delete takes the track out of the playlist")
 
 
-# Runs the server's poll while the client side of a socket exchange completes; returns {status, head, body}.
-func _raw(h: GSRadioHttp, method: String, path: String, token: String = "s3cret", body: PackedByteArray = PackedByteArray(), claim: int = -1) -> Dictionary:
-	var head := "%s %s HTTP/1.1\r\nHost: x\r\nContent-Length: %d\r\n" % [method, path, body.size() if claim < 0 else claim]
-	if token != "":
-		head += "Authorization: Bearer %s\r\n" % token
-	var c := StreamPeerTCP.new()
-	c.connect_to_host("127.0.0.1", h.server.port())
-	var out := PackedByteArray()
-	var sent := false
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 5000:
-		c.poll()
-		if not sent and c.get_status() == StreamPeerTCP.STATUS_CONNECTED:
-			c.put_data((head + "\r\n").to_utf8_buffer() + body)
-			sent = true
-		h.poll()
-		c.poll()
-		if c.get_status() == StreamPeerTCP.STATUS_CONNECTED:
-			var n := c.get_available_bytes()
-			if n > 0:
-				out.append_array(c.get_data(n)[1])
-		elif sent:
-			break
-		OS.delay_msec(1)
-	var text := out.get_string_from_utf8()
-	var i := out.size()
-	for k in range(out.size() - 3):
-		if out[k] == 13 and out[k + 1] == 10 and out[k + 2] == 13 and out[k + 3] == 10:
-			i = k
-			break
-	var head_text := out.slice(0, i).get_string_from_utf8()
-	var payload := out.slice(i + 4) if i < out.size() else PackedByteArray()
-	var parsed: Variant = JSON.parse_string(payload.get_string_from_utf8()) if not payload.is_empty() and payload[0] == 0x7B else null
-	return {"status": int(text.split(" ")[1]) if text.length() > 12 else -1, "head": head_text, "body": payload, "json": parsed if parsed is Dictionary else {}}
-
-
 func _http(sub: String, t: Array) -> GSRadioHttp:
 	var api := _api(sub, t)
 	api.library.probe = Callable()
@@ -223,6 +188,7 @@ func _test_http() -> void:
 	for i in 7:
 		_raw(h, "GET", "/api/now", "bad")
 	_check(_raw(h, "GET", "/api/now", "s3cret")["status"] == 429, "repeated bad tokens lock the address out with 429")
+	_test_public_reads(h)
 	h.stop()
 	var shared := GSHttpServer.new()
 	var h2 := GSRadioHttp.new(_api("h2", t))

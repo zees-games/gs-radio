@@ -123,3 +123,78 @@ func _check(condition: bool, what: String) -> void:
 
 func _line(text: String) -> void:
 	print(text)
+
+
+# A save that is cut off part way leaves the previous file whole.
+func _test_cut_off_saves(st: GSRadioStation) -> void:
+	var index := st.library.root.path_join(GSRadioLibrary.INDEX)
+	var before := [FileAccess.get_file_as_string(st.state_path), FileAccess.get_file_as_string(index)]
+	st.shuffle = false
+	GSPaths._fault_short_write = 5
+	var failed := [not st.save_state().ok, not st.library._save_index().ok]
+	GSPaths._fault_short_write = -1
+	st.shuffle = true
+	_check(failed[0] and FileAccess.get_file_as_string(st.state_path) == before[0], "a cut-off station save keeps the old file")
+	_check(failed[1] and FileAccess.get_file_as_string(index) == before[1], "a cut-off library save keeps the old index")
+
+
+# Runs the server's poll while the client side of a socket exchange completes; returns {status, head, body}.
+func _raw(h: GSRadioHttp, method: String, path: String, token: String = "s3cret", body: PackedByteArray = PackedByteArray(), claim: int = -1) -> Dictionary:
+	var head := "%s %s HTTP/1.1\r\nHost: x\r\nContent-Length: %d\r\n" % [method, path, body.size() if claim < 0 else claim]
+	if token != "":
+		head += "Authorization: Bearer %s\r\n" % token
+	var c := StreamPeerTCP.new()
+	c.connect_to_host("127.0.0.1", h.server.port())
+	var out := PackedByteArray()
+	var sent := false
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 5000:
+		c.poll()
+		if not sent and c.get_status() == StreamPeerTCP.STATUS_CONNECTED:
+			c.put_data((head + "\r\n").to_utf8_buffer() + body)
+			sent = true
+		h.poll()
+		c.poll()
+		if c.get_status() == StreamPeerTCP.STATUS_CONNECTED:
+			var n := c.get_available_bytes()
+			if n > 0:
+				out.append_array(c.get_data(n)[1])
+		elif sent:
+			break
+		OS.delay_msec(1)
+	var text := out.get_string_from_utf8()
+	var i := out.size()
+	for k in range(out.size() - 3):
+		if out[k] == 13 and out[k + 1] == 10 and out[k + 2] == 13 and out[k + 3] == 10:
+			i = k
+			break
+	var head_text := out.slice(0, i).get_string_from_utf8()
+	var payload := out.slice(i + 4) if i < out.size() else PackedByteArray()
+	var parsed: Variant = JSON.parse_string(payload.get_string_from_utf8()) if not payload.is_empty() and payload[0] == 0x7B else null
+	return {"status": int(text.split(" ")[1]) if text.length() > 12 else -1, "head": head_text, "body": payload, "json": parsed if parsed is Dictionary else {}}
+
+
+# The public routes: what the list tells, how often a file can be asked for, and what is held in memory.
+func _test_public_reads(h: GSRadioHttp) -> void:
+	var rows: Array = _raw(h, "GET", "/tracks", "")["json"]["tracks"]
+	_check(rows.size() > 0 and not (rows[0] as Dictionary).has("added_by"), "the public track list does not name uploaders")
+	_check(h.files.has(GSHash.sha256_bytes(_mp3)), "a served track is held in memory")
+	h.downloads = GSRateLimiter.new(0.001, 2.0)
+	var req := GSHttpRequest.new()
+	req.rest = "sunrise"
+	req.remote_address = "203.0.113.5"
+	var statuses := [h._on_file(req).status, h._on_file(req).status, h._on_file(req).status]
+	req.remote_address = "203.0.113.6"
+	statuses.append(h._on_file(req).status)
+	req.remote_address = "127.0.0.1"
+	for i in 3:
+		statuses.append(h._on_file(req).status)
+	_check(statuses == [200, 200, 429, 200, 200, 200, 200], "downloads are rate limited per address, loopback excepted")
+	var cache := GSRadioFileCache.new()
+	cache.max_files = 1
+	var path := h.api.library.path_of("sunrise")
+	cache.warm("one", path)
+	cache.collect(true)
+	var warmed := cache.has("one")
+	var other := cache.read("two", path)
+	_check(warmed and other.ok and other.value == _mp3 and cache.has("two") and not cache.has("one"), "a warmed file is held, and the oldest makes way past the file limit")

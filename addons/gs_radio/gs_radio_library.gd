@@ -204,13 +204,4 @@ func describe() -> Dictionary:
 
 
 func _save_index() -> GSResult:
-	var made := GSPaths.ensure_dir(root)
-	if not made.ok:
-		return made
-	var f := FileAccess.open(root.path_join(INDEX), FileAccess.WRITE)
-	if f == null:
-		return GSResult.fail(GSError.CODE_IO, "cannot write the library index", error_string(FileAccess.get_open_error()))
-	f.store_string(JSON.stringify({"version": 1, "tracks": _tracks.values()}, "\t"))
-	f.close()
-	GSWeb.sync_filesystem()
-	return GSResult.success()
+	return GSPaths.write_json(root.path_join(INDEX), {"version": 1, "tracks": _tracks.values()})
