@@ -294,7 +294,7 @@ func _load_current() -> void:
 
 func _prefetch_next(pos: float) -> void:
 	var nxt: Variant = _now.get("next", {})
-	if not (nxt is Dictionary) or (nxt as Dictionary).is_empty() or not _prefetching.is_empty():
+	if not (nxt is Dictionary) or not (nxt as Dictionary).has("id") or not _prefetching.is_empty():
 		return
 	var id := str(nxt["id"])
 	if _streams.has(id) or float(_now.get("duration", 0.0)) - pos > prefetch_sec or _clock() < _retry_at:
@@ -308,13 +308,18 @@ func _prefetch_next(pos: float) -> void:
 
 
 # The decoded stream for a track: from memory, else the disk cache, else downloaded, checked against the station's hash, and cached.
+# hot-script: rules runs once per track download, never per tick
 func _stream_for(track: Dictionary) -> GSResult:
 	var id := str(track["id"])
 	if _streams.has(id):
 		return GSResult.success(_streams[id])
 	var kind := str(track.get("kind", ""))
-	var path := cache_dir.path_join("%s-%s.%s" % [id, str(track.get("sha256", "")).left(12), kind])
+	var want := str(track.get("sha256", ""))
+	if not _is_cacheable(id, kind, want):
+		return GSResult.fail(GSError.CODE_INVALID, "the station's track id, kind or hash is not usable", id.left(80))
+	var path := cache_dir.path_join("%s-%s.%s" % [id, want.left(12), kind])
 	var bytes := PackedByteArray()
+	var fresh := false
 	var cached: GSResult = GSPaths.read_bytes(path) if FileAccess.file_exists(path) else null
 	if cached != null and cached.ok and (cached.value as PackedByteArray).size() == int(track.get("size", -1)):
 		bytes = cached.value
@@ -323,15 +328,25 @@ func _stream_for(track: Dictionary) -> GSResult:
 		if not got.ok:
 			return got
 		bytes = got.value
-		var want := str(track.get("sha256", ""))
-		if not want.is_empty() and GSHash.sha256_bytes(bytes) != want:
+		if GSHash.sha256_bytes(bytes) != want:
 			return GSResult.fail(GSError.CODE_INTEGRITY, "the downloaded file does not match the station's hash", id)
-		_store(path, bytes)
+		fresh = true
 	var decoded := GSRadioCodec.stream_from_bytes(bytes, kind)
 	if decoded.ok:
+		if fresh:
+			_store(path, bytes)
 		_streams[id] = decoded.value
 		_trim_streams(id)
 	return decoded
+
+
+# The schedule is the server's data and these three name the cache file: an id must be one the library
+# could have made (which may end in "_" after its 64-character cut), a kind a codec, a hash 64 hex digits.
+# hot-script: rules runs once per track download, never per tick
+static func _is_cacheable(id: String, kind: String, sha: String) -> bool:
+	return (not id.is_empty() and id.length() <= 64 and GSPaths.slugify(id) == id.trim_suffix("_")
+		and (kind == "mp3" or kind == "ogg")
+		and sha.length() == 64 and sha.is_valid_hex_number() and sha[0] != "+" and sha[0] != "-")
 
 
 func _trim_streams(keep: String) -> void:

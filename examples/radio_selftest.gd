@@ -3,8 +3,8 @@ extends "radio_selftest_base.gd"
 ## Headless radio check: library, schedule and seek math, API permissions, HTTP round trip, client on a null sink, chat commands.
 ## Run: godot --headless --path . res://examples/radio_selftest.tscn
 
-const SECTIONS := 11
-const CHECKS := 189
+const SECTIONS := 12
+const CHECKS := 196
 
 
 func _ready() -> void:
@@ -19,6 +19,7 @@ func _ready() -> void:
 	_test_api()
 	await _test_http()
 	await _test_client()
+	_test_cache_names()
 	await _test_client_http()
 	await _test_commands()
 	_test_hud()
@@ -367,6 +368,48 @@ func _until(cond: Callable, h: GSRadioHttp = null, ms: int = 5000) -> bool:
 			return true
 		await get_tree().process_frame
 	return false
+
+
+# The schedule names the cache file, so its fields are checked before anything is fetched or written.
+func _test_cache_names() -> void:
+	_section("schedule fields that name the cache file")
+	var t := [60.0]
+	var junk := "ID3 not audio".to_utf8_buffer()
+	var asked := []
+	var c := GSRadioClient.new()
+	c.bind_input = false
+	c.clock = _clock(t)
+	c.cache_dir = BASE.path_join("cache3")
+	c.fetcher = func(u: String) -> GSResult:
+		asked.append(u)
+		return GSResult.success(junk if u.ends_with("/z") else _mp3)
+	var sink := GSRadioSinkNull.new()
+	sink.clock = c.clock
+	c.sink = sink
+	add_child(c)
+	c.set_process(false)
+	c.tune_in()
+	var errors := []
+	c.failed.connect(func(m: String) -> void: errors.append(m))
+	var good := {"id": "z", "kind": "mp3", "size": junk.size(), "sha256": GSHash.sha256_bytes(junk), "duration": 3.0, "position": 0.0}
+	for bad: Dictionary in [{"id": "../../z"}, {"kind": "cfg"}, {"sha256": ""}, {"sha256": "../".repeat(21) + "x"}]:
+		t[0] += 60.0
+		errors.clear()
+		c.apply_now(good.merged(bad, true))
+		c.tick()
+		_check(errors.size() == 1 and asked.is_empty() and not DirAccess.dir_exists_absolute(c.cache_dir), "a schedule with an unusable %s is refused unfetched" % str(bad.keys()[0]))
+	t[0] += 60.0
+	c.apply_now(good)
+	c.tick()
+	_check(asked.size() == 1 and not DirAccess.dir_exists_absolute(c.cache_dir), "a download that does not decode is not written")
+	t[0] += 60.0
+	asked.clear()
+	c.apply_now(good.merged({"id": "a", "size": _mp3.size(), "sha256": GSHash.sha256_bytes(_mp3), "next": good.merged({"id": "../z"}, true)}, true))
+	c.tick()
+	_check(asked == ["/track/a"] and DirAccess.get_files_at(c.cache_dir).size() == 1, "an unusable next track is neither fetched nor written")
+	var sha := GSHash.sha256_bytes(_mp3)
+	_check(GSRadioClient._is_cacheable("a".repeat(63) + "_", "ogg", sha) and not GSRadioClient._is_cacheable("a/b", "ogg", sha), "an id cut to 64 characters is accepted, a separator is not")
+	c.queue_free()
 
 
 func _test_client_http() -> void:
