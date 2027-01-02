@@ -303,7 +303,8 @@ func _prefetch_next(pos: float) -> void:
 	var res := await _stream_for(nxt)
 	_prefetching = ""
 	if not res.ok:
-		_retry_at = _clock() + retry_sec
+		# A bad next track does not hold back a current one that is still to load.
+		_retry_at = _clock() + retry_sec if _ready_id == _now.get("id") else _retry_at
 		GSLog.debug(CHANNEL, "prefetch failed", {"id": id, "error": res.error.message})
 
 
